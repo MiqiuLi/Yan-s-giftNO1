@@ -232,16 +232,21 @@ const keys = {};
 document.addEventListener('keydown', e => keys[e.key] = true);
 document.addEventListener('keyup', e => keys[e.key] = false);
 
-// Touch
-let touchStartX = 0;
-canvas.addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; }, {passive:true});
-canvas.addEventListener('touchmove', e => {
-  const dx = e.touches[0].clientX - touchStartX;
-  player.vx = dx * 0.15;
-  touchStartX = e.touches[0].clientX;
+// Touch - follow finger directly
+canvas.addEventListener('touchstart', e => {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = W / rect.width;
+  player.x = (e.touches[0].clientX - rect.left) * scaleX;
   e.preventDefault();
 }, {passive:false});
-canvas.addEventListener('touchend', () => { player.vx *= 0.5; });
+canvas.addEventListener('touchmove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = W / rect.width;
+  player.x = (e.touches[0].clientX - rect.left) * scaleX;
+  player.x = Math.max(28, Math.min(W-28, player.x));
+  player.vx = 0;
+  e.preventDefault();
+}, {passive:false});
 
 function startGame() {
   document.getElementById('message').style.display = 'none';
