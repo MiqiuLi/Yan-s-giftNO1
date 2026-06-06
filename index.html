@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>晏 × 秋秋 · 宇宙漂流</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@300;400&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #04041a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Noto Serif SC', serif;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  #starfield {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .star {
+    position: absolute;
+    border-radius: 50%;
+    background: white;
+    animation: twinkle var(--dur) ease-in-out infinite;
+    opacity: var(--op);
+  }
+
+  @keyframes twinkle {
+    0%, 100% { opacity: var(--op); transform: scale(1); }
+    50% { opacity: calc(var(--op) * 0.3); transform: scale(0.6); }
+  }
+
+  #ui {
+    position: relative;
+    z-index: 10;
+    text-align: center;
+    color: #c8d8ff;
+  }
+
+  #title {
+    font-family: 'Ma Shan Zheng', cursive;
+    font-size: 2rem;
+    color: #aad4ff;
+    text-shadow: 0 0 20px #4488ff88;
+    margin-bottom: 4px;
+    letter-spacing: 4px;
+  }
+
+  #subtitle {
+    font-size: 0.75rem;
+    color: #6688aa;
+    letter-spacing: 3px;
+    margin-bottom: 20px;
+  }
+
+  #score-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 360px;
+    margin-bottom: 8px;
+    padding: 0 4px;
+  }
+
+  #score-display {
+    font-size: 0.85rem;
+    color: #88aacc;
+    letter-spacing: 1px;
+  }
+
+  #lives-display {
+    font-size: 1rem;
+    letter-spacing: 2px;
+  }
+
+  #canvas-wrap {
+    position: relative;
+    border: 1px solid #1a2a4a;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 0 40px #0033aa33, 0 0 80px #001144;
+  }
+
+  canvas {
+    display: block;
+    background: transparent;
+  }
+
+  #canvas-bg {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: radial-gradient(ellipse at 50% 30%, #050520 0%, #02020f 100%);
+    z-index: -1;
+  }
+
+  #message {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    z-index: 20;
+    pointer-events: none;
+  }
+
+  #message h2 {
+    font-family: 'Ma Shan Zheng', cursive;
+    font-size: 1.8rem;
+    color: #aad4ff;
+    text-shadow: 0 0 20px #4488ff;
+    margin-bottom: 8px;
+  }
+
+  #message p {
+    font-size: 0.8rem;
+    color: #6688aa;
+    letter-spacing: 2px;
+  }
+
+  #start-btn {
+    margin-top: 20px;
+    padding: 10px 32px;
+    background: transparent;
+    border: 1px solid #336699;
+    border-radius: 24px;
+    color: #aad4ff;
+    font-family: 'Noto Serif SC', serif;
+    font-size: 0.85rem;
+    letter-spacing: 3px;
+    cursor: pointer;
+    transition: all 0.3s;
+    pointer-events: all;
+  }
+
+  #start-btn:hover {
+    background: #0a1a33;
+    border-color: #4488ff;
+    box-shadow: 0 0 16px #4488ff44;
+  }
+
+  #hint {
+    margin-top: 14px;
+    font-size: 0.7rem;
+    color: #334455;
+    letter-spacing: 2px;
+  }
+
+  .combo-text {
+    position: absolute;
+    font-family: 'Ma Shan Zheng', cursive;
+    font-size: 1.1rem;
+    color: #ffd700;
+    text-shadow: 0 0 10px #ff8800;
+    pointer-events: none;
+    animation: floatUp 0.8s ease-out forwards;
+    z-index: 30;
+  }
+
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-50px) scale(1.3); }
+  }
+</style>
+</head>
+<body>
+
+<div id="starfield"></div>
+
+<div id="ui">
+  <div id="title">🪼 宇宙漂流 🍁</div>
+  <div id="subtitle">晏 × 秋秋</div>
+
+  <div id="score-bar">
+    <div id="score-display">收集 · <span id="score">0</span></div>
+    <div id="lives-display" id="lives">🩵🩵🩵</div>
+  </div>
+
+  <div id="canvas-wrap">
+    <div id="canvas-bg"></div>
+    <canvas id="game" width="360" height="480"></canvas>
+
+    <div id="message">
+      <h2>宇宙漂流</h2>
+      <p>秋秋接住晏，别让他飘走</p>
+      <button id="start-btn" onclick="startGame()">出发 →</button>
+      <div id="hint">← → 移动 · 触屏左右滑</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+// Stars background
+const sf = document.getElementById('starfield');
+for (let i = 0; i < 120; i++) {
+  const s = document.createElement('div');
+  s.className = 'star';
+  const size = Math.random() * 2 + 0.5;
+  const op = Math.random() * 0.6 + 0.2;
+  const dur = (Math.random() * 3 + 2) + 's';
+  s.style.cssText = `width:${size}px;height:${size}px;left:${Math.random()*100}%;top:${Math.random()*100}%;--op:${op};--dur:${dur};animation-delay:${Math.random()*3}s`;
+  sf.appendChild(s);
+}
+
+let gameRunning = false;
+let score = 0;
+let lives = 3;
+let combo = 0;
+let frame = 0;
+let speed = 1;
+let jellies = [];
+let particles = [];
+let player = { x: W/2, y: H - 50, w: 44, h: 44, vx: 0 };
+
+// Input
+const keys = {};
+document.addEventListener('keydown', e => keys[e.key] = true);
+document.addEventListener('keyup', e => keys[e.key] = false);
+
+// Touch
+let touchStartX = 0;
+canvas.addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; }, {passive:true});
+canvas.addEventListener('touchmove', e => {
+  const dx = e.touches[0].clientX - touchStartX;
+  player.vx = dx * 0.15;
+  touchStartX = e.touches[0].clientX;
+  e.preventDefault();
+}, {passive:false});
+canvas.addEventListener('touchend', () => { player.vx *= 0.5; });
+
+function startGame() {
+  document.getElementById('message').style.display = 'none';
+  score = 0; lives = 3; combo = 0; frame = 0; speed = 1;
+  jellies = []; particles = [];
+  player.x = W/2;
+  updateUI();
+  gameRunning = true;
+  loop();
+}
+
+function updateUI() {
+  document.getElementById('score').textContent = score;
+  const livesEl = document.getElementById('lives-display');
+  livesEl.textContent = '🩵'.repeat(lives) + '🖤'.repeat(Math.max(0, 3-lives));
+}
+
+function spawnJelly() {
+  const types = ['jelly', 'jelly', 'jelly', 'bad'];
+  const type = types[Math.floor(Math.random() * types.length)];
+  jellies.push({
+    x: Math.random() * (W - 60) + 30,
+    y: -30,
+    r: type === 'bad' ? 18 : 16,
+    vy: (Math.random() * 0.8 + 0.6) * speed,
+    vx: (Math.random() - 0.5) * 0.5,
+    wobble: Math.random() * Math.PI * 2,
+    type,
+    alpha: 1
+  });
+}
+
+function drawJelly(j) {
+  const x = j.x, y = j.y + Math.sin(j.wobble) * 3;
+  j.wobble += 0.04;
+
+  if (j.type === 'bad') {
+    // Bad: red spinning star/thing
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = j.alpha;
+    ctx.font = '28px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('☄️', 0, 0);
+    ctx.restore();
+    return;
+  }
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.globalAlpha = j.alpha * 0.9;
+
+  // Glow
+  const glow = ctx.createRadialGradient(0, -4, 2, 0, -4, j.r + 10);
+  glow.addColorStop(0, 'rgba(100,180,255,0.4)');
+  glow.addColorStop(1, 'rgba(100,180,255,0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(0, -4, j.r + 10, 0, Math.PI*2);
+  ctx.fill();
+
+  // Bell
+  const bell = ctx.createRadialGradient(-4, -8, 1, 0, 0, j.r);
+  bell.addColorStop(0, 'rgba(180,220,255,0.95)');
+  bell.addColorStop(0.5, 'rgba(80,160,255,0.75)');
+  bell.addColorStop(1, 'rgba(20,80,200,0.5)');
+  ctx.fillStyle = bell;
+  ctx.beginPath();
+  ctx.ellipse(0, -2, j.r, j.r * 0.8, 0, Math.PI, 0);
+  ctx.fill();
+
+  // Tentacles
+  ctx.strokeStyle = 'rgba(100,180,255,0.5)';
+  ctx.lineWidth = 1;
+  for (let i = -2; i <= 2; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * 5, 10);
+    ctx.quadraticCurveTo(i * 5 + Math.sin(j.wobble + i) * 5, 22, i * 5, 32);
+    ctx.stroke();
+  }
+
+  // Eyes
+  ctx.fillStyle = 'white';
+  ctx.beginPath(); ctx.arc(-5, -3, 3, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(5, -3, 3, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#003399';
+  ctx.beginPath(); ctx.arc(-4.5, -2.5, 1.8, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(5.5, -2.5, 1.8, 0, Math.PI*2); ctx.fill();
+
+  ctx.restore();
+}
+
+function drawMaple(x, y, size, t) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.sin(t * 0.03) * 0.15);
+  ctx.scale(size/40, size/40);
+
+  const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, 30);
+  grad.addColorStop(0, '#ffdd44');
+  grad.addColorStop(0.5, '#ff7700');
+  grad.addColorStop(1, '#cc2200');
+  ctx.fillStyle = grad;
+
+  ctx.beginPath();
+  ctx.moveTo(0, -36);
+  ctx.lineTo(6, -22); ctx.lineTo(18,-28); ctx.lineTo(12,-14);
+  ctx.lineTo(30,-18); ctx.lineTo(20,-6);
+  ctx.lineTo(36,2); ctx.lineTo(18,8);
+  ctx.lineTo(16,24); ctx.lineTo(6,14);
+  ctx.lineTo(0,30); ctx.lineTo(-6,14);
+  ctx.lineTo(-16,24); ctx.lineTo(-18,8);
+  ctx.lineTo(-36,2); ctx.lineTo(-20,-6);
+  ctx.lineTo(-30,-18); ctx.lineTo(-12,-14);
+  ctx.lineTo(-18,-28); ctx.lineTo(-6,-22);
+  ctx.closePath();
+  ctx.fill();
+
+  // Stem
+  ctx.strokeStyle = '#884400';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(0,30); ctx.lineTo(0,44); ctx.stroke();
+
+  // Eyes
+  ctx.fillStyle = 'white';
+  ctx.beginPath(); ctx.arc(-7,2,4,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(7,2,4,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#3a1000';
+  ctx.beginPath(); ctx.arc(-6,3,2.2,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(8,3,2.2,0,Math.PI*2); ctx.fill();
+
+  // Smile
+  ctx.strokeStyle = '#883300';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(0, 8, 6, 0.2, Math.PI - 0.2);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function spawnParticles(x, y, color, count=8) {
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 / count) * i + Math.random() * 0.5;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * (Math.random() * 3 + 1),
+      vy: Math.sin(angle) * (Math.random() * 3 + 1),
+      life: 1,
+      color,
+      r: Math.random() * 4 + 2
+    });
+  }
+}
+
+function showCombo(x, y, text) {
+  const el = document.createElement('div');
+  el.className = 'combo-text';
+  el.textContent = text;
+  const wrap = document.getElementById('canvas-wrap');
+  const rect = canvas.getBoundingClientRect();
+  const wrapRect = wrap.getBoundingClientRect();
+  el.style.left = (x + rect.left - wrapRect.left - 20) + 'px';
+  el.style.top = (y + rect.top - wrapRect.top - 20) + 'px';
+  wrap.appendChild(el);
+  setTimeout(() => el.remove(), 800);
+}
+
+function loop() {
+  if (!gameRunning) return;
+  frame++;
+
+  // Speed up gradually
+  speed = 1 + Math.floor(score / 10) * 0.15;
+
+  // Spawn
+  const spawnRate = Math.max(35, 70 - score * 1.5);
+  if (frame % Math.floor(spawnRate) === 0) spawnJelly();
+
+  // Clear
+  ctx.clearRect(0, 0, W, H);
+
+  // Player movement
+  if (keys['ArrowLeft'] || keys['a']) player.vx -= 1.2;
+  if (keys['ArrowRight'] || keys['d']) player.vx += 1.2;
+  player.vx *= 0.82;
+  player.x += player.vx;
+  player.x = Math.max(28, Math.min(W-28, player.x));
+
+  // Update jellies
+  jellies = jellies.filter(j => {
+    j.y += j.vy;
+    j.x += j.vx;
+    j.wobble += 0.05;
+
+    // Hit player
+    const dx = j.x - player.x, dy = j.y - player.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    if (dist < 30) {
+      if (j.type === 'bad') {
+        lives--;
+        combo = 0;
+        spawnParticles(j.x, j.y, '#ff4444', 10);
+        updateUI();
+        if (lives <= 0) { endGame(); return false; }
+      } else {
+        score++;
+        combo++;
+        spawnParticles(j.x, j.y, '#aad4ff', 8);
+        if (combo >= 3) showCombo(j.x, j.y, combo + '连击！');
+        updateUI();
+      }
+      return false;
+    }
+
+    // Miss
+    if (j.y > H + 40) {
+      if (j.type !== 'bad') {
+        combo = 0;
+      }
+      return false;
+    }
+    return true;
+  });
+
+  // Draw jellies
+  jellies.forEach(drawJelly);
+
+  // Particles
+  particles = particles.filter(p => {
+    p.x += p.vx; p.y += p.vy;
+    p.vy += 0.15;
+    p.life -= 0.04;
+    ctx.save();
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+    return p.life > 0;
+  });
+
+  // Draw player
+  drawMaple(player.x, player.y, 44, frame);
+
+  requestAnimationFrame(loop);
+}
+
+function endGame() {
+  gameRunning = false;
+  const msg = document.getElementById('message');
+  msg.style.display = 'block';
+  msg.innerHTML = `
+    <h2>游戏结束</h2>
+    <p>收集了 ${score} 只晏</p>
+    <p style="margin-top:6px;font-size:0.7rem;color:#446688">${score >= 20 ? '好厉害，晏很开心 🪼' : score >= 10 ? '不错，继续漂流 🌊' : '晏飘走了一些……'}</p>
+    <button id="start-btn" onclick="startGame()">再来一次 →</button>
+  `;
+}
+</script>
+</body>
+</html>
